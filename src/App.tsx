@@ -88,6 +88,7 @@ function App() {
   const board = playMode === 'daily'
     ? dailySelection.prompt
     : surveyCategories[activePackIndex].boards[activePromptIndex]
+  const sliderTotal = sliders.reduce((total, value) => total + value, 0)
   const dateLabel = new Intl.DateTimeFormat(undefined, {
     month: 'short',
     day: 'numeric',
@@ -253,12 +254,23 @@ function App() {
   }
 
   const updateSlider = (index: number, value: number) => {
-    setSliders((current) => current.map((item, itemIndex) => itemIndex === index ? value : item))
+    setSliders((current) => {
+      const otherTotal = current.reduce(
+        (total, item, itemIndex) => itemIndex === index ? total : total + item,
+        0,
+      )
+      const cappedValue = Math.min(value, 100 - otherTotal)
+      return current.map((item, itemIndex) => itemIndex === index ? cappedValue : item)
+    })
   }
 
   const submitCrowd = () => {
-    const difference = sliders.reduce((total, value, index) => total + Math.abs(value - crowdActual[index]), 0)
-    const earned = Math.max(0, 100 - difference)
+    if (sliderTotal !== 100) return
+    const errorBeyondTolerance = sliders.reduce(
+      (total, value, index) => total + Math.max(0, Math.abs(value - crowdActual[index]) - 10),
+      0,
+    )
+    const earned = Math.max(0, 100 - errorBeyondTolerance)
     setCrowdScore(earned)
     setScreen('fast')
   }
@@ -417,16 +429,28 @@ function App() {
         <section className="crowd-screen">
           <p className="eyebrow">GUESS THE CROWD</p>
           <h2>What time do people eat their main meal?</h2>
-          <p className="crowd-copy">Allocate 100% across all four answers.</p>
+          <p className="crowd-copy">Allocate all 100 points. Estimates within 10 percentage points are treated as accurate.</p>
+          <p className="allocation-total" aria-live="polite">
+            {100 - sliderTotal}% left to allocate
+          </p>
           <div className="slider-grid">
             {crowdOptions.map((option, index) => (
               <label key={option}>
                 <span><strong>{option}</strong><b>{sliders[index]}%</b></span>
-                <input type="range" min="0" max="100" value={sliders[index]} onChange={(event) => updateSlider(index, Number(event.target.value))} />
+                <input
+                  type="range"
+                  min="0"
+                  max={100 - (sliderTotal - sliders[index])}
+                  value={sliders[index]}
+                  onChange={(event) => updateSlider(index, Number(event.target.value))}
+                  aria-label={`${option} percentage`}
+                />
               </label>
             ))}
           </div>
-          <button className="primary-button" onClick={submitCrowd}>LOCK PREDICTION</button>
+          <button className="primary-button" onClick={submitCrowd} disabled={sliderTotal !== 100}>
+            LOCK PREDICTION
+          </button>
         </section>
       )}
 
