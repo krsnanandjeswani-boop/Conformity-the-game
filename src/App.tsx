@@ -67,6 +67,7 @@ function App() {
   const [guess, setGuess] = useState('')
   const [revealed, setRevealed] = useState<number[]>([])
   const [strikes, setStrikes] = useState(0)
+  const [boardEnded, setBoardEnded] = useState(false)
   const [score, setScore] = useState(0)
   const [streak, setStreak] = useState(0)
   const [message, setMessage] = useState('The crowd is ready. Be painfully predictable.')
@@ -101,6 +102,12 @@ function App() {
     const timer = window.setTimeout(() => setFastTime((time) => time - 1), 1000)
     return () => window.clearTimeout(timer)
   }, [screen, fastTime])
+
+  useEffect(() => {
+    if (screen !== 'board' || !boardEnded) return
+    const timer = window.setTimeout(() => setScreen('split'), 1800)
+    return () => window.clearTimeout(timer)
+  }, [screen, boardEnded])
 
   useEffect(() => {
     localStorage.setItem('conformity-normality', String(normality))
@@ -139,6 +146,7 @@ function App() {
     setGuess('')
     setRevealed([])
     setStrikes(0)
+    setBoardEnded(false)
     setScore(0)
     setStreak(0)
     setSplitIndex(0)
@@ -162,6 +170,7 @@ function App() {
     setGuess('')
     setRevealed([])
     setStrikes(0)
+    setBoardEnded(false)
     setScore(0)
     setStreak(0)
     setMessage('Unlimited mode: the board has no daily lock.')
@@ -180,6 +189,7 @@ function App() {
     setGuess('')
     setRevealed([])
     setStrikes(0)
+    setBoardEnded(false)
     setScore(0)
     setStreak(0)
     setMessage(`Replay from ${archivedKey}.`)
@@ -187,6 +197,7 @@ function App() {
 
   const handleBoardSubmit = (event: FormEvent) => {
     event.preventDefault()
+    if (boardEnded) return
     const cleaned = normalize(guess)
     if (!cleaned) return
 
@@ -207,7 +218,13 @@ function App() {
       const nextStrikes = strikes + 1
       setStrikes(nextStrikes)
       setStreak(0)
-      setMessage(nextStrikes >= 3 ? 'Last Chance. One brave guess for half points.' : 'Buzzer. Bold. Wrong, but bold.')
+      if (nextStrikes >= 3) {
+        setRevealed(board.answers.map((_, index) => index))
+        setBoardEnded(true)
+        setMessage('Three strikes. The board is revealed — moving on!')
+      } else {
+        setMessage('Buzzer. Bold. Wrong, but bold.')
+      }
     }
     setGuess('')
   }
